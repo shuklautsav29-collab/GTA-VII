@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>UTSAV ADVENTURES — Coastal City</title>
+<style>
+:root{--gold:#f4c45e;--glass:rgba(8,15,24,.78)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87b8d4;font-family:Arial,Helvetica,sans-serif;touch-action:none}
+canvas{display:block}
+#hud{position:fixed;left:14px;top:12px;color:#fff;background:var(--glass);border:1px solid #ffffff30;border-radius:12px;padding:11px 14px;min-width:190px;pointer-events:none;text-shadow:0 1px 2px #000}
+#brand{font-weight:900;letter-spacing:1.5px;color:var(--gold);font-size:17px}
+#sub{font-size:10px;letter-spacing:2px;color:#c7d4df;margin:2px 0 7px}
+#stats{font-size:12px;line-height:1.65}
+#mission{position:fixed;top:12px;right:14px;color:#fff;background:var(--glass);border:1px solid #ffffff30;border-radius:10px;padding:10px 13px;font-size:12px;max-width:210px;text-align:right}
+#toast{position:fixed;top:95px;left:50%;transform:translateX(-50%);color:white;background:#101820dd;padding:9px 14px;border-radius:9px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+#controls{position:fixed;inset:0;pointer-events:none}
+#stick{position:absolute;left:22px;bottom:25px;width:132px;height:132px;border-radius:50%;background:#ffffff20;border:2px solid #ffffff65;pointer-events:auto;touch-action:none}
+#nub{position:absolute;width:52px;height:52px;left:38px;top:38px;border-radius:50%;background:#ffffffa8;border:2px solid white;box-shadow:0 3px 10px #0005}
+.action{position:absolute;right:22px;width:62px;height:62px;border-radius:50%;border:1px solid #ffffffa0;background:#111c2bd9;color:#fff;font-weight:bold;font-size:12px;pointer-events:auto;touch-action:none;box-shadow:0 4px 12px #0005}
+#accelerate{bottom:30px;right:28px;width:72px;height:72px;background:#176b4bdf}
+#brake{bottom:38px;right:112px}
+#enter{bottom:118px;right:28px}
+#jump{bottom:112px;right:112px}
+#lookhint{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);color:#fff;font-size:10px;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap}
+#start{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#071521ed,#123b50e8);color:white;text-align:center;padding:22px}
+#startbox{max-width:480px}
+#start h1{font-size:clamp(30px,8vw,52px);margin:0;color:var(--gold);letter-spacing:2px;text-shadow:0 4px 20px #000}
+#start .tag{letter-spacing:4px;font-size:11px;color:#c4d5e1;margin:8px 0 22px}
+#start p{line-height:1.5;color:#e3edf4}
+#play{background:var(--gold);border:0;border-radius:8px;padding:15px 34px;font-weight:900;font-size:15px;letter-spacing:1px}
+#note{font-size:11px!important;color:#b6c6d1!important;margin-top:16px}
+#desktop{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);font-size:11px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap}
+@media(hover:hover) and (pointer:fine){#stick,#controls .action{opacity:.78}}
+</style>
+</head>
+<body>
+<div id="hud"><div id="brand">UTSAV ADVENTURES</div><div id="sub">COASTAL CITY • OPEN WORLD</div><div id="stats"><span id="mode">On foot</span><br><span id="speed">Speed: 0 km/h</span><br><span id="area">Area: Oceanfront</span></div></div>
+<div id="mission"><b style="color:#f4c45e">FREE ROAM</b><br>Explore the city. Find your car.<br><span style="color:#b9c9d5">Prototype build 0.2</span></div>
+<div id="toast"></div>
+<div id="controls">
+  <div id="stick"><div id="nub"></div></div>
+  <button class="action" id="accelerate">GO</button>
+  <button class="action" id="brake">BRAKE</button>
+  <button class="action" id="enter">ENTER</button>
+  <button class="action" id="jump">JUMP</button>
+</div>
+<div id="lookhint">Drag the open screen area to look around</div>
+<div id="desktop">PC: WASD move / drive · E enter or exit · Space brake · Shift run · Drag mouse to look</div>
+<div id="start"><div id="startbox"><h1>UTSAV ADVENTURES</h1><div class="tag">A NEW OPEN WORLD BEGINS</div><p>Explore a sunlit coastal city with palm-lined streets, downtown towers, beach roads and your own car.</p><p>Use the on-screen controls or keyboard. This is an early playable browser prototype.</p><button id="play">ENTER THE CITY</button><p id="note">Internet connection required to load the 3D engine. Performance depends on your Android device.</p></div></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x91c4df);
+scene.fog=new THREE.Fog(0x91c4df,170,620);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,1200);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.shadowMap.enabled=false;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdaf0ff,0x53634d,2.0));
+const sun=new THREE.DirectionalLight(0xffe4bb,2.1);sun.position.set(-100,140,80);scene.add(sun);
+
+const mat=(c,r=.8,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const M={
+grass:mat(0x65835b),sand:mat(0xd8c18e),water:mat(0x287f9e,.3,.1),road:mat(0x30343a),
+sidewalk:mat(0xbab6a9),line:mat(0xf0dda1),white:mat(0xf0eee5),
+glass:mat(0x36596b,.28,.25),darkglass:mat(0x172d3a,.25,.25),
+trunk:mat(0x725239),leaf:mat(0x26704a),skin:mat(0xb87954),shirt:mat(0x244c83),
+pants:mat(0x202b3a),red:mat(0xb82932,.35,.35),rubber:mat(0x17191c),
+chrome:mat(0x9ca9ad,.25,.75),yellow:mat(0xffd45c)
+};
+function mesh(geo,material,x,y,z,parent=scene){const o=new THREE.Mesh(geo,material);o.position.set(x,y,z);o.castShadow=false;o.receiveShadow=false;parent.add(o);return o}
+function block(w,h,d,material,x,y,z){return mesh(new THREE.BoxGeometry(w,h,d),material,x,y,z)}
+// Ground, beach and ocean. City extends along a coastal boulevard.
+block(1000,1,1000,M.grass,0,-.65,0);
+const sea=mesh(new THREE.PlaneGeometry(1000,500),M.water,0,-.05,-410);sea.rotation.x=-Math.PI/2;
+const beach=mesh(new THREE.PlaneGeometry(1000,75),M.sand,0,-.08,-145);beach.rotation.x=-Math.PI/2;
+// Main grid roads
+for(let i=-4;i<=4;i++){
+ let p=i*90;
+ const r1=mesh(new THREE.PlaneGeometry(1000,15),M.road,0,.015,p);r1.rotation.x=-Math.PI/2;
+ const r2=mesh(new THREE.PlaneGeometry(15,1000),M.road,p,.016,0);r2.rotation.x=-Math.PI/2;
+ for(let t=-480;t<500;t+=22){
+  block(7,.025,.25,M.line,t,.04,p);
+  block(.25,.025,7,M.line,p,.04,t);
+ }
+}
+// Coastal boulevard
+const coastRoad=mesh(new THREE.PlaneGeometry(1000,22),M.road,0,.03,-105);coastRoad.rotation.x=-Math.PI/2;
+// Downtown blocks and skyline
+let seed=73421;function rand(){seed=(seed*16807)%2147483647;return(seed-1)/2147483646}
+const towerColors=[0xb8b9b5,0x9caeb4,0xc6b9a7,0x8b9da4,0xd1c7b5,0x777f87].map(c=>mat(c));
+for(let gx=-4;gx<4;gx++)for(let gz=-3;gz<4;gz++){
+ for(let k=0;k<3;k++){
+  const x=gx*90+(k%2)*27-14+(rand()-.5)*5;
+  const z=gz*90+Math.floor(k/2)*30-12+(rand()-.5)*5;
+  if(z < -175)continue;
+  const w=15+rand()*10,d=16+rand()*9,h=14+rand()*65;
+  const b=block(w,h,d,towerColors[Math.floor(rand()*towerColors.length)],x,h/2,z);
+  // facade glass strips
+  const floors=Math.min(12,Math.floor(h/5));
+  for(let f=1;f<floors;f++){
+   for(let q=-1;q<=1;q++){
+    block(2.3,2.1,.09,M.glass,x+q*w*.27,f*4.5,z+d/2+.06);
+   }
+  }
+  if(h>55)block(w*.45,3,d*.45,M.darkglass,x,h+1.5,z);
+ }
+}
+// A few landmark towers near downtown
+for(const [x,z,h,w] of [[-45,75,115,25],[55,100,145,30],[0,170,95,22],[105,25,90,24]]){
+ block(w,h,w*.75,M.darkglass,x,h/2,z);
+ for(let y=8;y<h;y+=8)block(w+.15,.35,w*.75+.15,M.chrome,x,y,z);
+}
+// Palm trees with simple fronds
+function palm(x,z,s=1){
+ const trunk=mesh(new THREE.CylinderGeometry(.38*s,.58*s,8*s,7),M.trunk,x,4*s,z);
+ for(let i=0;i<7;i++){
+  const a=i*Math.PI*2/7;
+  const fr=mesh(new THREE.ConeGeometry(.65*s,6*s,5),M.leaf,x+Math.cos(a)*2*s,8*s,z+Math.sin(a)*2*s);
+  fr.rotation.z=Math.cos(a)*.8;fr.rotation.x=Math.sin(a)*.8;fr.rotation.y=-a;
+ }
+ const crown=mesh(new THREE.SphereGeometry(1.15*s,8,6),M.leaf,x,8*s,z);
+}
+for(let x=-470;x<=470;x+=38){palm(x,-92,.85);palm(x,-160,.75)}
+for(let z=-50;z<390;z+=48){palm(-75,z,.75);palm(75,z,.75)}
+// Roadside low buildings, storefronts and parking lots
+for(let i=-4;i<=4;i++){
+ const x=i*90+35;
+ block(22,8,15,mat(0xc4b7a0),x,4, -45);
+ block(22,2,.15,M.darkglass,x,4,-37.4);
+}
+// Player character group
+const player=new THREE.Group();
+const torso=mesh(new THREE.CapsuleGeometry(.48,.95,4,8),M.shirt,0,1.45,0,player);
+const head=mesh(new THREE.SphereGeometry(.34,14,12),M.skin,0,2.35,0,player);
+const hair=mesh(new THREE.SphereGeometry(.35,12,8),mat(0x24201d),0,2.55,0,player);
+const legL=mesh(new THREE.CapsuleGeometry(.17,.65,3,6),M.pants,-.2,.55,0,player);
+const legR=mesh(new THREE.CapsuleGeometry(.17,.65,3,6),M.pants,.2,.55,0,player);
+player.position.set(0,0,-10);scene.add(player);
+// Car group, with wheels and windows
+const car=new THREE.Group();
+block(2.5,.8,4.7,M.red,0,1,0).parent=car;
+block(2.05,.85,2.15,M.darkglass,0,1.78,-.2).parent=car;
+block(2.3,.16,1.15,M.red,0,1.48,1.45).parent=car;
+const wheels=[];
+for(const x of [-1.27,1.27])for(const z of [-1.45,1.45]){
+ const wh=mesh(new THREE.CylinderGeometry(.43,.43,.25,12),M.rubber,x,.52,z,car);
+ wh.rotation.z=Math.PI/2;wheels.push(wh);
+}
+for(const x of [-.8,.8]){
+ const lamp=block(.42,.22,.08,M.yellow,x,1.15,2.36);lamp.parent=car;
+}
+car.position.set(9,0,-10);scene.add(car);
+// Small parked vehicles as city dressing
+for(let i=0;i<12;i++){
+ const parked=new THREE.Group();
+ block(1.8,.6,3.6,mat(i%2?0x315b85:0xd8d8d0),0,.75,0).parent=parked;
+ block(1.45,.55,1.5,M.glass,0,1.3,-.15).parent=parked;
+ parked.position.set(-28+(i%4)*17,0,35+Math.floor(i/4)*30);
+ parked.rotation.y=(i%2)*Math.PI/2;scene.add(parked);
+}
+// Controls
+const keys={};let joy={x:0,y:0},inCar=false,carSpeed=0,heading=0,camYaw=0,camPitch=.18;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const $=id=>document.getElementById(id);
+function toast(t){$('toast').textContent=t;$('toast').style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').style.opacity=0,1700)}
+function enterExit(){
+ if(!inCar&&player.position.distanceTo(car.position)<7){inCar=true;player.visible=false;$('mode').textContent='Driving';toast('You entered your car');}
+ else if(inCar){inCar=false;player.visible=true;player.position.copy(car.position).add(new THREE.Vector3(3,0,0));$('mode').textContent='On foot';carSpeed=0;toast('You left the car');}
+ else toast('Walk closer to your car to enter');
+}
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e'&&!e.repeat)enterExit()});
+$('enter').addEventListener('pointerdown',e=>{e.preventDefault();enterExit()});
+$('jump').addEventListener('pointerdown',e=>{e.preventDefault();if(!inCar){player.position.y=.8;setTimeout(()=>player.position.y=0,350)}});
+let throttle=false,braking=false;
+$('accelerate').addEventListener('pointerdown',e=>{e.preventDefault();throttle=true});
+$('accelerate').addEventListener('pointerup',()=>throttle=false);$('accelerate').addEventListener('pointerleave',()=>throttle=false);
+$('brake').addEventListener('pointerdown',e=>{e.preventDefault();braking=true});
+$('brake').addEventListener('pointerup',()=>braking=false);$('brake').addEventListener('pointerleave',()=>braking=false);
+// Virtual joystick
+const stick=$('stick'),nub=$('nub');let stickId=null;
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);updateStick(e)});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)updateStick(e)});
+function updateStick(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const max=42,len=Math.hypot(dx,dy);if(len>max){dx=dx/len*max;dy=dy/len*max}joy.x=dx/max;joy.y=dy/max;nub.style.transform=`translate(${dx}px,${dy}px)`}
+function resetStick(){stickId=null;joy.x=0;joy.y=0;nub.style.transform='translate(0,0)'}
+stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+// Drag right-side screen to orbit camera
+let lookPointer=null,lastX=0,lastY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX<innerWidth*.35)return;lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(lookPointer)});
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId!==lookPointer)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;camYaw-=dx*.004;camPitch=THREE.MathUtils.clamp(camPitch+dy*.003,-.05,.65)});
+renderer.domElement.addEventListener('pointerup',()=>lookPointer=null);
+renderer.domElement.addEventListener('pointercancel',()=>lookPointer=null);
+
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ const fwd=(keys.w?1:0)-(keys.s?1:0)-joy.y;
+ const side=(keys.d?1:0)-(keys.a?1:0)+joy.x;
+ if(inCar){
+  const acc=(keys.w||throttle)?1:0,rev=keys.s?1:0;
+  if(acc)carSpeed=Math.min(carSpeed+23*dt,36);
+  else if(rev)carSpeed=Math.max(carSpeed-28*dt,-10);
+  else carSpeed*=Math.pow(.965,dt*60);
+  if(braking||keys[' '])carSpeed*=Math.pow(.78,dt*60);
+  const steer=side;
+  car.rotation.y-=steer*dt*Math.min(Math.abs(carSpeed)/9,1.8)*Math.sign(carSpeed||1);
+  car.translateZ(-carSpeed*dt);
+  for(const w of wheels)w.rotation.x+=carSpeed*dt*1.8;
+  camera.position.lerp(new THREE.Vector3(car.position.x+Math.sin(car.rotation.y+camYaw)*10,4.5+camPitch*5,car.position.z+Math.cos(car.rotation.y+camYaw)*10),.12);
+  camera.lookAt(car.position.x,1.3,car.position.z);
+  $('speed').textContent='Speed: '+Math.round(Math.abs(carSpeed)*3.2)+' km/h';
+ }else{
+  const move=new THREE.Vector3(side,0,-fwd);
+  if(move.lengthSq()>1)move.normalize();
+  const angle=camYaw;
+  const dx=move.x*Math.cos(angle)+move.z*Math.sin(angle);
+  const dz=-move.x*Math.sin(angle)+move.z*Math.cos(angle);
+  const run=keys.shift?12:7;
+  player.position.x+=dx*run*dt;player.position.z+=dz*run*dt;
+  if(move.lengthSq()>.01){player.rotation.y=Math.atan2(dx,dz);legL.rotation.x=Math.sin(performance.now()*.012)*.45;legR.rotation.x=-legL.rotation.x;}
+  camera.position.lerp(new THREE.Vector3(player.position.x+Math.sin(camYaw)*9,4.2+camPitch*5,player.position.z+Math.cos(camYaw)*9),.12);
+  camera.lookAt(player.position.x,1.4,player.position.z);
+  $('speed').textContent='Speed: '+Math.round(move.length()*run*3.6)+' km/h';
+ }
+ const target=inCar?car.position:player.position;
+ $('area').textContent=target.z < -180?'Area: Oceanfront':(Math.abs(target.x)<110&&target.z>40?'Area: Downtown':'Area: Westside');
+ renderer.render(scene,camera);
+}
+camera.position.set(0,5,4);camera.lookAt(player.position);
+animate();
+$('play').addEventListener('click',()=>{$('start').style.display='none';toast('Welcome to the city. Find your red car!')});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>
